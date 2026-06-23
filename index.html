@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>인터랙티브 함수 그래프 계산기</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Pretendard:wght@400;600;800;900&display=swap');
+        
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: #0b111e;
+            touch-action: none; /* 모바일 드래그 시 브라우저 스크롤 방지 */
+        }
+        
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* 컨트롤러 글로우 데코레이션 */
+        .glowing-card {
+            box-shadow: 0 0 25px rgba(99, 102, 241, 0.08);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col">
+
+    <!-- 상단 네비게이션 헤더 -->
+    <header class="bg-slate-950/90 border-b border-slate-800/80 sticky top-0 z-50 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">📈</span>
+                <div>
+                    <h1 class="text-lg font-black text-white tracking-tight flex items-center gap-1.5">
+                        인터랙티브 함수 그래프 마스터 <span class="text-[10px] bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 px-1.5 py-0.5 rounded-full">PRO</span>
+                    </h1>
+                    <p class="text-[10px] text-slate-400">모든 함수 수식을 시각화하는 고성능 공학용 캔버스</p>
+                </div>
+            </div>
+            <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
+                <span class="animate-pulse w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>마우스 드래그 이동 & 휠 줌 지원</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 대시보드 구조 -->
+    <main class="max-w-7xl w-full mx-auto p-4 flex-1 flex flex-col lg:flex-row gap-6">
+
+        <!-- 왼쪽 제어반 (수식 입력 및 꿀팁) -->
+        <div class="w-full lg:w-4/12 flex flex-col gap-4">
+            
+            <!-- 1. 수식 입력 카드 -->
+            <div class="bg-slate-900 glowing-card rounded-2xl p-5 flex flex-col gap-4">
+                <h2 class="text-base font-bold text-white flex items-center gap-2">
+                    <span>✏️</span> 함수 입력 제어판
+                </h2>
+                
+                <div class="space-y-4">
+                    <!-- 수식 입력 필드 -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-1.5">y = f(x) 식 입력</label>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 code-font text-indigo-400 font-bold text-sm">y =</span>
+                            <input type="text" id="equation-input" value="sin(x) * x" class="w-full bg-slate-950 border border-slate-800 pl-11 pr-4 py-3.5 rounded-xl focus:border-indigo-500 focus:outline-none code-font text-sm font-bold text-white" placeholder="x^2 - 3*x + 2">
+                        </div>
+                        <p id="error-message" class="text-[10px] text-rose-400 mt-1.5 hidden">⚠️ 수식 문법에 오류가 있습니다.</p>
+                    </div>
+
+                    <!-- 캔버스 보기 설정 컨트롤러 -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-zoom-in" class="py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 transition-all text-xs font-bold rounded-xl border border-slate-700 flex items-center justify-center gap-1">
+                            ➕ 확대 (Zoom In)
+                        </button>
+                        <button id="btn-zoom-out" class="py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 transition-all text-xs font-bold rounded-xl border border-slate-700 flex items-center justify-center gap-1">
+                            ➖ 축소 (Zoom Out)
+                        </button>
+                        <button id="btn-reset-view" class="col-span-2 py-2.5 bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition-all text-xs font-bold rounded-xl flex items-center justify-center gap-1 shadow-md shadow-indigo-950">
+                            🔄 원점 중심 뷰포트 초기화
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 빠른 예제 프리셋 카드 -->
+            <div class="bg-slate-900 glowing-card rounded-2xl p-5 flex flex-col gap-3">
+                <h2 class="text-xs font-bold text-indigo-400 uppercase tracking-widest">💡 빠른 교과서 대표 예제</h2>
+                <div class="grid grid-cols-1 gap-2">
+                    <button class="preset-btn text-left px-3 py-2.5 bg-slate-950 hover:bg-slate-850 rounded-xl border border-slate-850 hover:border-indigo-500/50 transition-all text-xs flex justify-between items-center" data-eq="2*x + 1">
+                        <span>일차 직선함수</span>
+                        <code class="text-indigo-400 text-[10px] font-bold">2*x + 1</code>
+                    </button>
+                    <button class="preset-btn text-left px-3 py-2.5 bg-slate-950 hover:bg-slate-850 rounded-xl border border-slate-850 hover:border-indigo-500/50 transition-all text-xs flex justify-between items-center" data-eq="x^2 - 4*x + 3">
+                        <span>이차 포물선함수</span>
+                        <code class="text-indigo-400 text-[10px] font-bold">x^2 - 4*x + 3</code>
+                    </button>
+                    <button class="preset-btn text-left px-3 py-2.5 bg-slate-950 hover:bg-slate-850 rounded-xl border border-slate-850 hover:border-indigo-500/50 transition-all text-xs flex justify-between items-center" data-eq="sin(x)">
+                        <span>사인(Sine) 삼각함수</span>
+                        <code class="text-indigo-400 text-[10px] font-bold">sin(x)</code>
+                    </button>
+                    <button class="preset-btn text-left px-3 py-2.5 bg-slate-950 hover:bg-slate-850 rounded-xl border border-slate-850 hover:border-indigo-500/50 transition-all text-xs flex justify-between items-center" data-eq="abs(x) - 2">
+                        <span>절댓값 V형함수</span>
+                        <code class="text-indigo-400 text-[10px] font-bold">abs(x) - 2</code>
+                    </button>
+                    <button class="preset-btn text-left px-3 py-2.5 bg-slate-950 hover:bg-slate-850 rounded-xl border border-slate-850 hover:border-indigo-500/50 transition-all text-xs flex justify-between items-center" data-eq="1 / x">
+                        <span>유리 분수함수</span>
+                        <code class="text-indigo-400 text-[10px] font-bold">1 / x</code>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. 사용 가이드 카드 -->
+            <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-5 space-y-2">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest">📝 수식 작성 문법 가이드</h2>
+                <div class="text-[11px] text-slate-400 leading-relaxed space-y-1.5">
+                    <p>• 곱셈 기호 <code class="text-rose-400">*</code>를 꼭 기입해야 합니다. (예: <span class="line-through">2x</span> ➡️ <span class="text-emerald-400 font-bold">2*x</span>)</p>
+                    <p>• 거듭제곱은 <code class="text-rose-400">^</code> 또는 <code class="text-rose-400">**</code>를 사용합니다. (예: <span class="text-emerald-400 font-bold">x^2</span>)</p>
+                    <p>• <strong>지원 기본 연산자:</strong> <code class="text-slate-300">sin</code>, <code class="text-slate-300">cos</code>, <code class="text-slate-300">tan</code>, <code class="text-slate-300">abs</code> (절댓값), <code class="text-slate-300">sqrt</code> (루트), <code class="text-slate-300">log</code>, <code class="text-slate-300">pi</code> ($3.14$), <code class="text-slate-300">e</code></p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 오른쪽 그래프 캔버스 보드 -->
+        <div class="flex-1 bg-slate-900 glowing-card rounded-2xl p-5 flex flex-col gap-4 min-h-[480px]">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+                        <span>📊</span> 실시간 뷰포트 좌표평면
+                    </h2>
+                    <span id="coord-info" class="text-[10px] bg-slate-950 text-slate-400 px-2 py-0.5 border border-slate-800 rounded font-mono">
+                        X: -10 ~ 10
+                    </span>
+                </div>
+                <!-- 마우스 오버 시 실시간 좌표 추적기 -->
+                <div id="cursor-coords" class="text-xs code-font font-bold text-emerald-400 bg-emerald-500/5 border border-emerald-500/20 px-3 py-1.5 rounded-lg">
+                    X: 0.00, Y: 0.00
+                </div>
+            </div>
+
+            <!-- 캔버스 영역 -->
+            <div id="canvas-container" class="flex-1 bg-slate-950 rounded-2xl relative overflow-hidden border border-slate-800">
+                <canvas id="graphCanvas" class="absolute inset-0 w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 커스텀 푸터 -->
+    <footer class="bg-slate-950/40 border-t border-slate-900/60 py-4 mt-8">
+        <p class="text-center text-[10px] text-slate-500">📈 HTML5 Canvas & Web Audio API 기반 수학 탐구 도구 • 언제나 부드러운 하드웨어 가속 구동</p>
+    </footer>
+
+    <!-- 사운드 및 그래프 물리엔진 동작 스크립트 -->
+    <script>
+        (() => {
+            // --- 오디오 효과음 합성기 (Web Audio API) ---
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            function playSound(freq, type = 'sine', duration = 0.12, vol = 0.03) {
+                try {
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                    
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    
+                    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + duration);
+                } catch(e) {}
+            }
+
+            function playClick() { playSound(480, 'sine', 0.06, 0.04); }
+            function playReset() {
+                playSound(400, 'sine', 0.08, 0.03);
+                setTimeout(() => playSound(600, 'sine', 0.12, 0.03), 60);
+            }
+            function playErrorSound() { playSound(180, 'sawtooth', 0.2, 0.06); }
+
+            // --- 변수 및 상태 관리 ---
+            const canvas = document.getElementById('graphCanvas');
+            const ctx = canvas.getContext('2d');
+            const eqInput = document.getElementById('equation-input');
+            const errorMsg = document.getElementById('error-message');
+            const cursorCoords = document.getElementById('cursor-coords');
+            const coordInfoLabel = document.getElementById('coord-info');
+
+            // 기본 뷰포트 상태
+            let scale = 40; // 1 단위당 픽셀 간격
+            let originOffsetX = 0; // 중심 기준 X 오프셋 (픽셀)
+            let originOffsetY = 0; // 중심 기준 Y 오프셋 (픽셀)
+            
+            let isDragging = false;
+            let startDragX = 0;
+            let startDragY = 0;
+            let prevOffsetX = 0;
+            let prevOffsetY = 0;
+
+            let hoverX = null; // 마우스 좌표축 상의 실제 X값
+            let currentEquationStr = eqInput.value;
+
+            // --- 함수식 해석 파서 (수학 기호 번역기) ---
+            function parseMathExpression(expr) {
+                // 안전한 Math 라이브러리 치환
+                let safeExpr = expr.toLowerCase();
+
+                // 2x -> 2*x 같은 간단한 생략형식 보정
+                safeExpr = safeExpr.replace(/(\d+)([a-zA-Z(])/g, '$1*$2');
+
+                // 수학 전처리 키워드 매핑
+                safeExpr = safeExpr.replace(/\bsin\b/g, 'Math.sin');
+                safeExpr = safeExpr.replace(/\bcos\b/g, 'Math.cos');
+                safeExpr = safeExpr.replace(/\btan\b/g, 'Math.tan');
+                safeExpr = safeExpr.replace(/\babs\b/g, 'Math.abs');
+                safeExpr = safeExpr.replace(/\bsqrt\b/g, 'Math.sqrt');
+                safeExpr = safeExpr.replace(/\blog\b/g, 'Math.log');
+                safeExpr = safeExpr.replace(/\bpi\b/g, 'Math.PI');
+                safeExpr = safeExpr.replace(/\be\b/g, 'Math.E');
+                
+                // 거듭제곱 처리 (^ 기호를 JS 연산자 **로 교체)
+                safeExpr = safeExpr.replace(/\^/g, '**');
+
+                return safeExpr;
+            }
+
+            // 특정 x값에 대한 함수 y값 계산기
+            function evaluateY(x) {
+                try {
+                    const parsed = parseMathExpression(currentEquationStr);
+                    // 간접 eval 평가를 통한 연산 수행
+                    const fn = new Function('x', `return ${parsed};`);
+                    const val = fn(x);
+                    
+                    if (isNaN(val) || !isFinite(val)) return null;
+                    return val;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            // 실시간 수식 입력 타당성 검증
+            function validateAndDraw() {
+                const text = eqInput.value;
+                try {
+                    const parsed = parseMathExpression(text);
+                    const testFn = new Function('x', `return ${parsed};`);
+                    testFn(1); // 오류 검출용 임시 대입 연산 실행
+                    
+                    errorMsg.classList.add('hidden');
+                    currentEquationStr = text;
+                    draw();
+                } catch(e) {
+                    errorMsg.classList.remove('hidden');
+                }
+            }
+
+            // --- 캔버스 드로잉 시스템 ---
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                const w = canvas.width;
+                const h = canvas.height;
+                
+                // 실제 화면 뷰포트 상의 중심 좌표
+                const cx = w / 2 + originOffsetX;
+                const cy = h / 2 + originOffsetY;
+
+                // 1. 네온 격자(Grid) 및 정밀 가이드 라인 렌더링
+                // 줌 비율에 맞춰 격자 해상도를 동적으로 연산
+                let gridSpacing = 1;
+                if (scale < 15) gridSpacing = 10;
+                else if (scale < 30) gridSpacing = 5;
+                else if (scale > 120) gridSpacing = 0.2;
+                else if (scale > 250) gridSpacing = 0.1;
+
+                const gridPixel = gridSpacing * scale;
+
+                // 세로 보조선
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 1;
+                
+                const startGridX = Math.floor((0 - cx) / gridPixel) * gridPixel + cx;
+                for (let x = startGridX; x < w; x += gridPixel) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, h);
+                    ctx.stroke();
+                }
+
+                // 가로 보조선
+                const startGridY = Math.floor((0 - cy) / gridPixel) * gridPixel + cy;
+                for (let y = startGridY; y < h; y += gridPixel) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(w, y);
+                    ctx.stroke();
+                }
+
+                // 2. 메인 x축 및 y축 그리기
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 2;
+                
+                // x축
+                ctx.beginPath();
+                ctx.moveTo(0, cy);
+                ctx.lineTo(w, cy);
+                ctx.stroke();
+
+                // y축
+                ctx.beginPath();
+                ctx.moveTo(cx, 0);
+                ctx.lineTo(cx, h);
+                ctx.stroke();
+
+                // 3. 축 눈금 텍스트 레이블 표기
+                ctx.fillStyle = '#64748b';
+                ctx.font = '10px Fira Code';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+
+                // x축 값 표기
+                for (let x = startGridX; x < w; x += gridPixel) {
+                    const mathX = (x - cx) / scale;
+                    if (Math.abs(mathX) > 0.0001) { // 0 위치 제외
+                        ctx.fillText(mathX.toFixed(mathX % 1 === 0 ? 0 : 1), x, cy + 5);
+                    }
+                }
+
+                // y축 값 표기
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                for (let y = startGridY; y < h; y += gridPixel) {
+                    const mathY = (cy - y) / scale;
+                    if (Math.abs(mathY) > 0.0001) {
+                        ctx.fillText(mathY.toFixed(mathY % 1 === 0 ? 0 : 1), cx - 6, y);
+                    }
+                }
+
+                // 원점 O 표시
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'top';
+                ctx.fillText('0', cx - 5, cy + 5);
+
+                // 4. 수식 기반 실시간 그래프 그리기
+                ctx.save();
+                ctx.strokeStyle = '#6366f1'; // 네온 블루 퍼플
+                ctx.lineWidth = 3;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = 'rgba(99, 102, 241, 0.4)';
+                
+                ctx.beginPath();
+                let first = true;
+
+                for (let px = 0; px < w; px++) {
+                    const mathX = (px - cx) / scale;
+                    const mathY = evaluateY(mathX);
+
+                    if (mathY !== null) {
+                        const py = cy - (mathY * scale);
+                        // 캔버스 연산 안전 범위 설정
+                        if (py >= -200 && py <= h + 200) {
+                            if (first) {
+                                ctx.moveTo(px, py);
+                                first = false;
+                            } else {
+                                ctx.lineTo(px, py);
+                            }
+                        } else {
+                            first = true;
+                        }
+                    } else {
+                        first = true; // 끊어지는 불연속 함수 대응
+                    }
+                }
+                ctx.stroke();
+                ctx.restore();
+
+                // 5. 마우스 호버 좌표 실시간 추적 마커
+                if (hoverX !== null) {
+                    const mathY = evaluateY(hoverX);
+                    if (mathY !== null) {
+                        const px = cx + (hoverX * scale);
+                        const py = cy - (mathY * scale);
+
+                        // 교차 크로스헤어 렌더링
+                        ctx.strokeStyle = 'rgba(16, 185, 129, 0.2)'; // 에메랄드 그린
+                        ctx.lineWidth = 1;
+                        ctx.setLineDash([4, 4]);
+                        
+                        // 세로 보조 점선
+                        ctx.beginPath();
+                        ctx.moveTo(px, 0);
+                        ctx.lineTo(px, h);
+                        ctx.stroke();
+
+                        // 가로 보조 점선
+                        ctx.beginPath();
+                        ctx.moveTo(0, py);
+                        ctx.lineTo(w, py);
+                        ctx.stroke();
+                        ctx.setLineDash([]); // 대시 리셋
+
+                        // 추적 노드 표시
+                        ctx.save();
+                        ctx.shadowBlur = 10;
+                        ctx.shadowColor = '#10b981';
+                        ctx.fillStyle = '#ffffff';
+                        ctx.strokeStyle = '#10b981';
+                        ctx.lineWidth = 2.5;
+                        ctx.beginPath();
+                        ctx.arc(px, py, 6, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.restore();
+
+                        // 좌표창 실시간 출력 갱신
+                        cursorCoords.innerText = `X: ${hoverX.toFixed(2)}, Y: ${mathY.toFixed(2)}`;
+                    }
+                }
+
+                // 6. 상단 뷰포트 영역 라벨링 갱신
+                const minX = (-cx) / scale;
+                const maxX = (w - cx) / scale;
+                coordInfoLabel.innerText = `X범위: ${minX.toFixed(1)} ~ ${maxX.toFixed(1)}`;
+            }
+
+            // --- 브라우저 반응형 레이아웃 리사이징 ---
+            function resizeAndDraw() {
+                const container = document.getElementById('canvas-container');
+                canvas.width = container.clientWidth;
+                canvas.height = container.clientHeight;
+                draw();
+            }
+
+            // --- 상호작용 마우스 & 터치 이벤트 바인딩 ---
+
+            // 드래그 좌표 추출 유틸리티
+            function getEventCoords(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            }
+
+            // 드래그 이동 시작
+            function handleStart(e) {
+                isDragging = true;
+                const coords = getEventCoords(e);
+                startDragX = coords.x;
+                startDragY = coords.y;
+                prevOffsetX = originOffsetX;
+                prevOffsetY = originOffsetY;
+            }
+
+            // 드래그 중인 상태
+            function handleMove(e) {
+                const coords = getEventCoords(e);
+                
+                if (isDragging) {
+                    const dx = coords.x - startDragX;
+                    const dy = coords.y - startDragY;
+                    originOffsetX = prevOffsetX + dx;
+                    originOffsetY = prevOffsetY + dy;
+                    draw();
+                } else {
+                    // 호버 마커 좌표 계산
+                    const cx = canvas.width / 2 + originOffsetX;
+                    hoverX = (coords.x - cx) / scale;
+                    draw();
+                }
+            }
+
+            // 드래그 종료
+            function handleEnd() {
+                isDragging = false;
+            }
+
+            // 터치/마우스 이벤트 통합 바인딩
+            canvas.addEventListener('mousedown', handleStart);
+            canvas.addEventListener('mousemove', handleMove);
+            window.addEventListener('mouseup', handleEnd);
+
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                handleStart(e);
+            }, { passive: false });
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                handleMove(e);
+            }, { passive: false });
+            window.addEventListener('touchend', handleEnd);
+
+            // 마우스 캔버스 이탈 시 마커 제거
+            canvas.addEventListener('mouseleave', () => {
+                hoverX = null;
+                draw();
+            });
+
+            // 마우스 휠 줌(Zoom) 기능
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                playClick();
+                
+                const zoomFactor = 1.15;
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                // 마우스 포인터 중심 스케일링 계산 (마우스 좌표 기준으로 줌인/줌아웃)
+                const cx = canvas.width / 2 + originOffsetX;
+                const cy = canvas.height / 2 + originOffsetY;
+                
+                const mathX = (mouseX - cx) / scale;
+                const mathY = (cy - mouseY) / scale;
+
+                if (e.deltaY < 0) {
+                    // Zoom In
+                    scale = Math.min(800, scale * zoomFactor);
+                } else {
+                    // Zoom Out
+                    scale = Math.max(5, scale / zoomFactor);
+                }
+
+                // 줌 인/아웃 후 마우스가 가리키던 그 위치의 숫자를 고정시키기 위한 오프셋 역보정
+                originOffsetX = mouseX - canvas.width / 2 - (mathX * scale);
+                originOffsetY = (mathY * scale) + mouseY - canvas.height / 2;
+
+                draw();
+            }, { passive: false });
+
+            // --- 조작 제어 버튼 액션 ---
+
+            // 수식 입력 필드 변경 트리거
+            eqInput.addEventListener('input', validateAndDraw);
+
+            // 확대 버튼
+            document.getElementById('btn-zoom-in').addEventListener('click', () => {
+                playClick();
+                scale = Math.min(800, scale * 1.3);
+                draw();
+            });
+
+            // 축소 버튼
+            document.getElementById('btn-zoom-out').addEventListener('click', () => {
+                playClick();
+                scale = Math.max(5, scale / 1.3);
+                draw();
+            });
+
+            // 중심 뷰포트 초기화
+            document.getElementById('btn-reset-view').addEventListener('click', () => {
+                playReset();
+                scale = 40;
+                originOffsetX = 0;
+                originOffsetY = 0;
+                draw();
+            });
+
+            // 예제 프리셋 로드
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const presetEq = btn.getAttribute('data-eq');
+                    eqInput.value = presetEq;
+                    playReset();
+                    validateAndDraw();
+                });
+            });
+
+            // 초기 실행 시 가동
+            window.onload = () => {
+                resizeAndDraw();
+                window.addEventListener('resize', resizeAndDraw);
+            };
+
+        })();
+    </script>
+</body>
+</html>
